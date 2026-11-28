@@ -1,0 +1,40 @@
+From: nanotech17 <346107436+nanotech17@users.noreply.github.com>
+Subject: [PATCH] ath11k: nss: invalidate cache before reading mesh link special data
+
+ath11k_nss_mesh_link_vdev_special_data_receive() reads pkt_type from the
+metadata that NSS writes into the skb headroom, but unlike the other
+special data callbacks (ath11k_nss_vdev_special_data_receive() and
+ath11k_nss_mesh_obj_ext_data_callback()) it does not drop the CPU cache
+lines first. When a stale line from the previous use of the buffer is
+still cached, the CPU reads garbage instead of the value NSS wrote, logs
+"unknown packet type received in mesh link vdev <garbage>" and drops a
+valid multicast/broadcast frame (NSS_WIFI_VDEV_EXT_DATA_PKT_TYPE_MCBC_RX).
+The MCBC_RX path also reads the hal_rx_desc at skb->head, which can be
+stale in the same way.
+
+Unmap (invalidate) the descriptor area before reading it.
+
+Tested on MX4200v1 (mesh_fwding=0, 3-node mesh): with a debug build
+that compared pkt_type before and after the unmap, 240 of 240 changed
+values read 14 (MCBC_RX) after the unmap, and no "unknown packet type"
+was logged during 1 h of 250 pps broadcast (66-168/h before the fix).
+
+--- a/drivers/net/wireless/ath/ath11k/nss.c
++++ b/drivers/net/wireless/ath/ath11k/nss.c
+@@ -2194,6 +2194,16 @@
+ 
+ 	ab = arvif->ar->ab;
+ 
++	/* Drop stale cache lines before reading the metadata, as the other
++	 * special data callbacks do. The MCBC_RX case below also reads the
++	 * hal_rx_desc at skb->head, so cover the whole descriptor.
++	 */
++	dma_unmap_single(ab->dev, virt_to_phys(skb->head),
++			 max_t(size_t, ab->hw_params.hal_desc_sz,
++			       NSS_WIFI_VDEV_PER_PACKET_METADATA_OFFSET +
++			       sizeof(struct nss_wifi_vdev_per_packet_metadata)),
++			 DMA_FROM_DEVICE);
++
+ 	wifi_metadata = (struct nss_wifi_vdev_per_packet_metadata *)(skb->head +
+ 			NSS_WIFI_VDEV_PER_PACKET_METADATA_OFFSET);
+ 
