@@ -1,13 +1,13 @@
 #!/bin/sh
 # Build one device image from this branch.
-# Usage: custom/build.sh <mx5300|mx4200v1> [make options, e.g. -j8]
+# Usage: custom/build.sh <mx5300|mx4200v1|sxr80> [make options, e.g. -j8]
 #
 # 1. feeds.conf pinned to the feed commits of the base release
 # 2. feeds update/install, then the nss-packages patch from custom/patches
 # 3. per-device files overlay (custom/files/<device>) and config (custom/configs/<device>.config)
 # 4. make download && make
 set -e
-DEV=${1:?usage: custom/build.sh <mx5300|mx4200v1> [make options]}
+DEV=${1:?usage: custom/build.sh <mx5300|mx4200v1|sxr80> [make options]}
 shift
 TOP=$(cd "$(dirname "$0")/.." && pwd)
 C=$TOP/custom
