@@ -1,13 +1,13 @@
-# OpenWrt 25.12.6 with NSS for Linksys MX5300 and MX4200v1
+# OpenWrt 25.12.6 with NSS for Linksys MX5300, MX4200v1 and Netgear SXR80
 
 **This is a personal custom build based on OpenWrt 25.12.6.** It is not an
 official OpenWrt release and is not supported by the OpenWrt project or by the
-authors of the NSS patches it uses. It is made for my own MX5300 and MX4200v1
-and published in case it is useful to others.
+authors of the NSS patches it uses. It is made for my own MX5300, MX4200v1 and
+SXR80 and published in case it is useful to others.
 
 This branch builds OpenWrt 25.12.6 with Qualcomm NSS offload (Ethernet, ECM and
-Wi-Fi including 802.11s mesh) for two devices: the Linksys MX5300 and the
-MX4200v1.
+Wi-Fi including 802.11s mesh) for three devices: the Linksys MX5300, the
+Linksys MX4200v1 and the Netgear SXR80.
 
 - Base: OpenWrt tag `v25.12.6` (kernel 6.12.112, mac80211 backports 6.18.55).
 - NSS: the commits of [qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq)
@@ -53,11 +53,12 @@ MX4200v1.
 | 1 | ath11k NSS mesh: drop "mpath not found" exception packets | commit on this branch (`package/kernel/mac80211/patches/nss/ath11k/999-990-...`) | both |
 | 2 | Disable tx checksum offload on ath10k mesh interfaces too | commit on this branch (`disable_mesh_chksum_ath11k.hotplug`) | both (only matters with ath10k radios, i.e. the MX5300's QCA9984) |
 | 3 | qca-nss-clients tunipip6: release the route in the encap exception path | `custom/patches/nss_packages/` (applied to the nss_packages feed) | both |
-| 4 | Set ECM `accel_delay_pkts` to 24 at boot | `custom/files/mx5300/` | MX5300 only |
+| 4 | Set ECM `accel_delay_pkts` to 24 at boot | `custom/files/mx5300/`, `custom/files/sxr80/` | MX5300 and SXR80 |
 | 5 | One device per config, package selection | `custom/configs/<device>.config` | per device |
 | 6 | ath11k NSS: revert `999-233` "Disable rx_header tlv for 2K SKB" (mesh broadcast loss) | `package/kernel/mac80211/patches/nss/ath11k/999-904-Revert-233-...` (since r2) | both |
 | 7 | ath11k NSS: fix the context pointer of the wifili ext and event callbacks | `999-905-...`, `999-995-...` in the same directory (since r2) | both |
 | 8 | mac80211 mesh: send unicast for an unknown station to all peers (first-frame loss to idle stations) | `package/kernel/mac80211/patches/nss/subsys/999-930-...` | both |
+| 9 | ath11k NSS mesh: invalidate the cache before reading mesh link special data ("unknown packet type received in mesh link vdev") | `package/kernel/mac80211/patches/nss/ath11k/999-996-...` (since r4) | all |
 
 ### 1. ath11k NSS mesh "mpath not found" exceptions
 
@@ -93,7 +94,7 @@ passed a packet up to the stack. Every such packet leaked a dst entry, and
 `ip_dst_cache` (SUnreclaim) grew without bound. The leak was large with
 `accel_delay_pkts=24` on DS-Lite. The fix adds the missing `ip_rt_put()`.
 
-### 4. `accel_delay_pkts=24` (MX5300 only)
+### 4. `accel_delay_pkts=24` (MX5300 and SXR80)
 
 The `qca-nss-ecm` init script writes `1` to
 `/sys/kernel/debug/ecm/ecm_classifier_default/accel_delay_pkts` every time it
@@ -126,8 +127,11 @@ Each config selects one device only, without `ALL_KMODS`.
 - `mx4200v1.config`: a mesh node package set (`collectd` with
   `luci-app-statistics`, `lm-sensors`, `dawn`, `usteer`, `umdns`, `iperf3`).
   No `adblock`, `tailscale` or `tcpdump`.
+- `sxr80.config`: `mx5300.config` with the SXR80 selected instead of the
+  MX5300 (same package set). The SXR80 images of r3 were built this way, with
+  both devices selected in one config.
 
-Both configs set `CONFIG_KERNEL_BUILD_USER="builder"` and
+All configs set `CONFIG_KERNEL_BUILD_USER="builder"` and
 `CONFIG_KERNEL_BUILD_DOMAIN="buildhost"`, and leave the `nss_packages` and
 `sqm_scripts_nss` feeds out of `distfeeds.conf`.
 
@@ -234,6 +238,40 @@ one MX4200v1 to an idle host behind the other, after 11 minutes of silence,
 got its first reply to the first ping (before: after about 8.5 s, 41 pings
 lost).
 
+### 9. "unknown packet type received in mesh link vdev"
+
+Symptom: with `mesh_fwding 0`, a mesh node logs
+`unknown packet type received in mesh link vdev <N>` now and then (about 5-20
+times a day per node on the home network, more under broadcast load), where
+`<N>` is a value that is not a packet type (for example 8, 4 or 1057137716).
+Each message is a multicast or broadcast frame from the mesh that the host
+drops. NSS still bridges most of these frames to the LAN, so the loss was
+small, but the host never sees them.
+
+Cause: NSS writes the packet type into the metadata in the skb headroom and
+hands the buffer to `ath11k_nss_mesh_link_vdev_special_data_receive()`. The
+other special data callbacks (`ath11k_nss_vdev_special_data_receive()` and
+`ath11k_nss_mesh_obj_ext_data_callback()`) unmap the buffer first, which drops
+the CPU cache lines; this one did not. When a line from the previous use of the
+buffer was still in the cache, the CPU read that old value instead of the one
+NSS wrote, and the frame was dropped as an unknown type. The MCBC_RX path then
+also reads the `hal_rx_desc` at `skb->head`, which can be stale the same way.
+
+The fix (`999-996`) unmaps the descriptor area (at least `hal_desc_sz`) before
+reading it.
+
+Tests (MX4200v1 on the home network, 3-node mesh, `mesh_fwding 0`, UDP
+broadcast from a host on the LAN of another node):
+
+| Test | Result |
+|---|---|
+| Without the fix, 250 broadcast frames per second | 66-168 messages per hour |
+| Debug build that read the type before and after the unmap, 1 hour at 250 frames per second | no message; 240 of 240 changed values read 14 (MCBC_RX) after the unmap |
+| Fix as committed, 250 frames per second (183,412 frames) | no message, no kernel warnings, no ping loss |
+
+At 250 frames per second the broadcast took about 23% of the airtime at the
+6 Mbit/s basic rate. Higher rates were not used on the home network.
+
 ## Testing
 
 Tested on one MX5300 and one MX4200v1, with a Linksys E8450 (OpenWrt 25.12.5) as
@@ -319,7 +357,7 @@ On a host that can build OpenWrt (see the OpenWrt build system documentation):
 ```sh
 git clone -b custom/v25.12.6-nss https://github.com/nanotech17/openwrt-qualcommax-nss.git openwrt
 cd openwrt
-custom/build.sh mx5300 -j$(nproc)      # or: custom/build.sh mx4200v1 -j$(nproc)
+custom/build.sh mx5300 -j$(nproc)      # or: mx4200v1, sxr80
 ```
 
 `custom/build.sh` does the following:
