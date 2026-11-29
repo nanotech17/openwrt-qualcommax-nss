@@ -268,6 +268,8 @@ broadcast from a host on the LAN of another node):
 | Without the fix, 250 broadcast frames per second | 66-168 messages per hour |
 | Debug build that read the type before and after the unmap, 1 hour at 250 frames per second | no message; 240 of 240 changed values read 14 (MCBC_RX) after the unmap |
 | Fix as committed, 250 frames per second (183,412 frames) | no message, no kernel warnings, no ping loss |
+| Fix as committed, about 5 hours of normal use on the home network | no message (about 4.5 expected without the fix) |
+| r4 image, 11.6 hours on the home network, including broadcast and traffic tests | no message, no kernel warnings (about 7.6 expected without the fix) |
 
 At 250 frames per second the broadcast took about 23% of the airtime at the
 6 Mbit/s basic rate. Higher rates were not used on the home network.
