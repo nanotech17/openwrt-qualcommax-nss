@@ -50,14 +50,14 @@ Linksys MX4200v1 and the Netgear SXR80.
 
 | # | Change | Where | Devices |
 |---|---|---|---|
-| 1 | ath11k NSS mesh: drop "mpath not found" exception packets | commit on this branch (`package/kernel/mac80211/patches/nss/ath11k/999-990-...`) | both |
-| 2 | Disable tx checksum offload on ath10k mesh interfaces too | commit on this branch (`disable_mesh_chksum_ath11k.hotplug`) | both (only matters with ath10k radios, i.e. the MX5300's QCA9984) |
-| 3 | qca-nss-clients tunipip6: release the route in the encap exception path | `custom/patches/nss_packages/` (applied to the nss_packages feed) | both |
+| 1 | ath11k NSS mesh: drop "mpath not found" exception packets | commit on this branch (`package/kernel/mac80211/patches/nss/ath11k/999-990-...`) | all |
+| 2 | Disable tx checksum offload on ath10k mesh interfaces too | commit on this branch (`disable_mesh_chksum_ath11k.hotplug`) | all (only matters with ath10k radios, i.e. the MX5300's QCA9984) |
+| 3 | qca-nss-clients tunipip6: release the route in the encap exception path | `custom/patches/nss_packages/` (applied to the nss_packages feed) | all |
 | 4 | Set ECM `accel_delay_pkts` to 24 at boot | `custom/files/mx5300/`, `custom/files/sxr80/` | MX5300 and SXR80 |
 | 5 | One device per config, package selection | `custom/configs/<device>.config` | per device |
-| 6 | ath11k NSS: revert `999-233` "Disable rx_header tlv for 2K SKB" (mesh broadcast loss) | `package/kernel/mac80211/patches/nss/ath11k/999-904-Revert-233-...` (since r2) | both |
-| 7 | ath11k NSS: fix the context pointer of the wifili ext and event callbacks | `999-905-...`, `999-995-...` in the same directory (since r2) | both |
-| 8 | mac80211 mesh: send unicast for an unknown station to all peers (first-frame loss to idle stations) | `package/kernel/mac80211/patches/nss/subsys/999-930-...` | both |
+| 6 | ath11k NSS: revert `999-233` "Disable rx_header tlv for 2K SKB" (mesh broadcast loss) | `package/kernel/mac80211/patches/nss/ath11k/999-904-Revert-233-...` (since r2) | all |
+| 7 | ath11k NSS: fix the context pointer of the wifili ext and event callbacks | `999-905-...`, `999-995-...` in the same directory (since r2) | all |
+| 8 | mac80211 mesh: send unicast for an unknown station to all peers (first-frame loss to idle stations) | `package/kernel/mac80211/patches/nss/subsys/999-930-...` | all |
 | 9 | ath11k NSS mesh: invalidate the cache before reading mesh link special data ("unknown packet type received in mesh link vdev") | `package/kernel/mac80211/patches/nss/ath11k/999-996-...` (since r4) | all |
 
 ### 1. ath11k NSS mesh "mpath not found" exceptions
@@ -155,7 +155,7 @@ updates grow with the number of nodes and clients and are sent as a single
 datagram.
 
 Cause: the NSS patch `999-233-ath11k-Disable-rx_header-tlv-for-2K-SKB`, which
-is active with `CONFIG_ATH11K_MEM_PROFILE_512M=y` (both devices). With NSS it
+is active with `CONFIG_ATH11K_MEM_PROFILE_512M=y` (all three devices). With NSS it
 makes the RX buffers smaller (1816 bytes) and stops requesting the
 `rx_pkt_header` TLV. With it reverted, the trigger did not cause the problem.
 The AgustinLorenzo/openwrt builds also revert `999-233`, and the problem was
@@ -330,6 +330,12 @@ The UDP upload stays below 900 Mbit/s with the sending host used here. The r2
 MX5300 has also been running as the gateway of a home network (DS-Lite,
 `adblock`, `tailscale`, mesh to an MX4200v1) since 2026-10-25.
 
+### SXR80
+
+The SXR80 has run as a mesh node of the home network (with two MX4200v1,
+`mesh_fwding 0`) since r3 (2026-11-10), and with r4 since 2026-11-29. It has
+no ath10k radio. The throughput tests above were not repeated on it.
+
 ## Known issues
 
 - **Dynamic MU-EDCA.** The NSS patch `203-mac80211-ath11k-fw-dynamic-muedca`
@@ -345,9 +351,10 @@ MX5300 has also been running as the gateway of a home network (DS-Lite,
   runs on the CPU (about 760 Mbps upload, UDP loss). Copy
   `custom/files/mx5300/` into the MX4200v1 build, or write `24` as in fix 4, if
   the MX4200v1 is used as a DS-Lite router.
-- **Clock warning at boot on the MX5300.** `gcc_usb0_master_clk` and
+- **Clock warning at boot on the MX5300 and SXR80.** `gcc_usb0_master_clk` and
   `gcc_usb1_master_clk status stuck at 'on'` with a `WARNING` from
-  `clk-branch.c:87`. The previous build shows the same. No effect was seen.
+  `clk-branch.c:87` on the MX5300. The previous build of the MX5300 shows the
+  same. The SXR80 shows the same two `WARNING`s. No effect was seen.
 - **Mesh path recovery.** After a mesh path is deleted by hand under load, it
   took about 35 seconds to come back in this test setup (about 58 seconds in
   the r2 test). The previous build behaved the same in the same setup.
@@ -382,6 +389,10 @@ device. The images are in `bin/targets/qualcommax/ipq807x/`.
   `fw_setenv boot_part <1|2>` followed by `reboot` switches back to the other
   one.
 - From the Linksys stock firmware: use the `*-squashfs-factory.bin`.
+- SXR80, first installation: use `netgear_sxr80-squashfs-factory.ubi` as
+  described on the OpenWrt device page. The SXR80 has no second firmware
+  partition in OpenWrt, so a failed `sysupgrade` cannot be rolled back by
+  switching partitions.
 - Check the sha256 against `sha256sums` in the release.
 
 When coming from a build without NSS, start with default settings
