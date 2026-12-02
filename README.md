@@ -1,3 +1,9 @@
+> **This branch (`custom/v25.12.6-nss`) is a personal custom build of OpenWrt
+> 25.12.6 with NSS for the Linksys MX5300, Linksys MX4200v1 and Netgear SXR80.**
+> See [`custom/README.md`](custom/README.md) for what it changes and how to build
+> it, and the Releases page for images. The rest of this file is the README of
+> [qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq), kept as is.
+
 # NSS Support Matrix
 
 | Feature   | IPQ807x | IPQ60xx | Feature         | IPQ807x | IPQ60xx |
