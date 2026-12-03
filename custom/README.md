@@ -17,14 +17,28 @@ Linksys MX4200v1 and the Netgear SXR80.
   `NSS-12.5-K6.x`.
 - Feeds: the commits pinned by `v25.12.6`, plus the NSS feeds, all pinned in
   `custom/feeds.conf`.
-- Images: see the Releases page of this repository.
+- Images: see the [Releases page](https://github.com/nanotech17/openwrt-qualcommax-nss/releases). The latest is r4. Which file to use,
+  what r4 has been tested with and how to report problems are in the
+  [top-level README](../README.md). The changes of each version are listed in
+  [Version history](#version-history).
 
-> **Update from r1.** The r1 images (`custom-v25.12.6-nss-r1`) have a bug in
-> 802.11s mesh with NSS: after a mesh node receives a certain fragmented
-> broadcast, NSS stops passing broadcast and multicast frames from the mesh to
-> the host, and the node later becomes unreachable (fix 6 below). Use r2
-> (`custom-v25.12.6-nss-r2`) or later on any device that uses mesh. r2 also
-> fixes two wrong pointers in the NSS Wi-Fi callbacks (fix 7).
+## Terms and setup
+
+- **NSS** (Network Subsystem): the network processor in Qualcomm IPQ807x SoCs.
+  It forwards packets and Wi-Fi frames instead of the CPU ("offload").
+- **ECM** (Enhanced Connection Manager, `qca-nss-ecm`): the kernel module that
+  decides which connections NSS accelerates.
+- **DS-Lite, MAP-E**: ways to carry IPv4 over an IPv6-only access network, used
+  by many ISPs in Japan. DS-Lite uses the `tunipip6` tunnel of NSS.
+- **`mesh_fwding 0`** (`dot11MeshForwarding` off): 802.11s mesh nodes do not
+  forward frames for each other, so every node must be in range of every other
+  node and be its direct peer. The home network where this build runs uses
+  this setting (three nodes, all in range of each other). Fix 8 works only in
+  this setting. Fix 9 was found and tested in this setting; it was not tested
+  with forwarding on. The other fixes do not depend on it.
+- **mpp, HWMP**: in 802.11s, an mpp (mesh proxy path) entry tells which mesh
+  node a station behind it (a host on its LAN) can be reached through. HWMP is
+  the path discovery protocol of 802.11s.
 
 ## Contents
 
@@ -48,17 +62,19 @@ Linksys MX4200v1 and the Netgear SXR80.
 
 ## Fixes and settings of this build
 
-| # | Change | Where | Devices |
-|---|---|---|---|
-| 1 | ath11k NSS mesh: drop "mpath not found" exception packets | commit on this branch (`package/kernel/mac80211/patches/nss/ath11k/999-990-...`) | all |
-| 2 | Disable tx checksum offload on ath10k mesh interfaces too | commit on this branch (`disable_mesh_chksum_ath11k.hotplug`) | all (only matters with ath10k radios, i.e. the MX5300's QCA9984) |
-| 3 | qca-nss-clients tunipip6: release the route in the encap exception path | `custom/patches/nss_packages/` (applied to the nss_packages feed) | all |
-| 4 | Set ECM `accel_delay_pkts` to 24 at boot | `custom/files/mx5300/`, `custom/files/sxr80/` | MX5300 and SXR80 |
-| 5 | One device per config, package selection | `custom/configs/<device>.config` | per device |
-| 6 | ath11k NSS: revert `999-233` "Disable rx_header tlv for 2K SKB" (mesh broadcast loss) | `package/kernel/mac80211/patches/nss/ath11k/999-904-Revert-233-...` (since r2) | all |
-| 7 | ath11k NSS: fix the context pointer of the wifili ext and event callbacks | `999-905-...`, `999-995-...` in the same directory (since r2) | all |
-| 8 | mac80211 mesh: send unicast for an unknown station to all peers (first-frame loss to idle stations) | `package/kernel/mac80211/patches/nss/subsys/999-930-...` | all |
-| 9 | ath11k NSS mesh: invalidate the cache before reading mesh link special data ("unknown packet type received in mesh link vdev") | `package/kernel/mac80211/patches/nss/ath11k/999-996-...` (since r4) | all |
+Fixes and settings share one numbering, which the release notes also use.
+
+| # | Type | Change | Where | Devices |
+|---|---|---|---|---|
+| 1 | fix | ath11k NSS mesh: drop "mpath not found" exception packets | commit on this branch (`package/kernel/mac80211/patches/nss/ath11k/999-990-...`) | all |
+| 2 | fix | Disable tx checksum offload on ath10k mesh interfaces too | commit on this branch (`package/kernel/mac80211/files/disable_mesh_chksum_ath11k.hotplug`) | all (only matters with ath10k radios, i.e. the MX5300's QCA9984) |
+| 3 | fix | qca-nss-clients tunipip6: release the route in the encap exception path | `custom/patches/nss_packages/` (applied to the nss_packages feed) | all |
+| 4 | setting | Set ECM `accel_delay_pkts` to 24 at boot | `custom/files/mx5300/`, `custom/files/sxr80/` | MX5300 and SXR80 |
+| 5 | setting | One device per config, package selection | `custom/configs/<device>.config` | per device |
+| 6 | fix | ath11k NSS: revert `999-233` "Disable rx_header tlv for 2K SKB" (mesh broadcast loss) | `package/kernel/mac80211/patches/nss/ath11k/999-904-Revert-233-ath11k-Disable-rx_header-tlv-for-2K-SKB.patch` (since r2) | all |
+| 7 | fix | ath11k NSS: fix the context pointer of the wifili ext and event callbacks | `999-905-...`, `999-995-...` in the same directory (since r2) | all |
+| 8 | fix | mac80211 mesh: send unicast for an unknown station to all peers (first-frame loss to idle stations) | `package/kernel/mac80211/patches/nss/subsys/999-930-...` | all |
+| 9 | fix | ath11k NSS mesh: invalidate the cache before reading mesh link special data ("unknown packet type received in mesh link vdev") | `package/kernel/mac80211/patches/nss/ath11k/999-996-...` (since r4) | all |
 
 ### 1. ath11k NSS mesh "mpath not found" exceptions
 
@@ -161,7 +177,9 @@ makes the RX buffers smaller (1816 bytes) and stops requesting the
 The AgustinLorenzo/openwrt builds also revert `999-233`, and the problem was
 not seen with them.
 
-The fix reverts `999-233` (`999-904-Revert-233-...`). The cost is the memory
+The fix reverts `999-233` (`999-904-Revert-233-ath11k-Disable-rx_header-tlv-for-2K-SKB.patch`;
+not to be confused with `999-904-ath11k-nss-use-wrapper-to-avoid-cast.patch`
+from the NSS patches). The cost is the memory
 the patch saved for the RX buffers; no lack of memory was seen in the tests.
 
 A change to `usteer` that splits its updates into datagrams of up to 1200
@@ -223,7 +241,7 @@ first time the path was used (oops in `queued_spin_lock_slowpath` under
 `mesh_path_send_to_peers`, captured with ramoops). The committed version uses
 `skb_queue_head_init()`.
 
-Tests (two MX5300, plus a Linksys E8450 with OpenWrt 25.12.5 as a third,
+Tests (development build before r3; two MX5300, plus a Linksys E8450 with OpenWrt 25.12.5 as a third,
 unpatched peer; mesh on ch 36, HE80, SAE, `mesh_fwding 0`):
 
 | Test | Without the patch | With the patch |
@@ -276,15 +294,21 @@ At 250 frames per second the broadcast took about 23% of the airtime at the
 
 ## Testing
 
-Tested on one MX5300 and one MX4200v1, with a Linksys E8450 (OpenWrt 25.12.5) as
+Each table names the version it was tested with. What r4 has been tested with is
+summarized in the [top-level README](../README.md#what-r4-has-been-tested-with).
+The tests of fixes 8 and 9 are in their sections above.
+
+### r1
+
+r1 was tested on one MX5300 and one MX4200v1, with a Linksys E8450 (OpenWrt 25.12.5) as
 the mesh peer and Linux hosts on the LAN and WAN sides (1 GbE).
 
 | Test | MX5300 | MX4200v1 |
 |---|---|---|
-| DS-Lite (B4), TCP 1/4 streams, both directions | 915 Mbps, CPU about 1% (NSS) | 915 Mbps with `accel_delay_pkts=24` (see known issues) |
+| DS-Lite (B4), TCP 1/4 streams, both directions | 915 Mbit/s, CPU about 1% (NSS) | 915 Mbit/s with `accel_delay_pkts=24` (see known issues) |
 | DS-Lite, UDP 900 Mbit/s | no or 0.05% loss | same, with `accel_delay_pkts=24` |
-| 802.11s mesh over ath11k (5 GHz, ch 36, HE80), NSS offloaded | 565-650 Mbps, CPU 1-2% | 516-634 Mbps, CPU 1% |
-| 802.11s mesh over ath10k (QCA9984, ch 120, VHT80) | 609-643 Mbps | (no ath10k radio) |
+| 802.11s mesh over ath11k (5 GHz, ch 36, HE80), NSS offloaded | 565-650 Mbit/s, CPU 1-2% | 516-634 Mbit/s, CPU 1% |
+| 802.11s mesh over ath10k (QCA9984, ch 120, VHT80) | 609-643 Mbit/s | (no ath10k radio) |
 | Mesh path deleted 20 times under load (fix 1) | no bogus paths, NSS path table not full | same |
 | 10 minutes under load, mesh path deleted every 20 s | no reset, no kernel warnings | same |
 
@@ -313,22 +337,23 @@ checked (4 times), such a frame from `usteer` had arrived just before. With
 `999-233` reverted, 4 of 4 one-hour runs without the injected trigger had no
 loss.
 
-The r1 tests above were repeated on the MX5300 with r2 (USB 3 NIC on the LAN
+The r1 tests were repeated on the MX5300 with r2 (USB 3 NIC on the LAN
 side; same setup otherwise):
 
 | Test | MX5300 r2 |
 |---|---|
-| DS-Lite (B4), TCP 1/4 streams | up 890 Mbps, down 915 Mbps, CPU about 0% |
-| DS-Lite, UDP 900 Mbit/s | down 899 Mbps (0.08% loss); up 745 Mbps without loss |
-| 802.11s mesh over ath11k (ch 36, HE80) | up 888-893 Mbps, down 597-713 Mbps, CPU 0-1% |
-| 802.11s mesh over ath10k (ch 120, VHT80) | up 694 Mbps, down 527 Mbps |
+| DS-Lite (B4), TCP 1/4 streams | up 890 Mbit/s, down 915 Mbit/s, CPU about 0% |
+| DS-Lite, UDP 900 Mbit/s | down 899 Mbit/s (0.08% loss); up 745 Mbit/s without loss |
+| 802.11s mesh over ath11k (ch 36, HE80) | up 888-893 Mbit/s, down 597-713 Mbit/s, CPU 0-1% |
+| 802.11s mesh over ath10k (ch 120, VHT80) | up 694 Mbit/s, down 527 Mbit/s |
 | Mesh path deleted under load (fix 1) | no bogus paths, NSS path table not full |
 | Mesh path deleted every 20 s under load, 5 minutes | no reset, no bogus paths, free memory stable |
 | Recovery after deleting the mesh path once | about 58 s |
 
 The UDP upload stays below 900 Mbit/s with the sending host used here. The r2
-MX5300 has also been running as the gateway of a home network (DS-Lite,
-`adblock`, `tailscale`, mesh to an MX4200v1) since 2026-10-25.
+MX5300 also ran as the gateway of a home network (DS-Lite, `adblock`,
+`tailscale`, mesh to an MX4200v1) from 2026-10-25 to 2026-10-30, when it was
+replaced by another router.
 
 ### SXR80
 
@@ -348,7 +373,7 @@ no ath10k radio. The throughput tests above were not repeated on it.
   `25.12-nss`.
 - **DS-Lite on the MX4200v1.** The MX4200v1 image keeps the default
   `accel_delay_pkts=1`, so the DS-Lite tunnel is not accelerated by NSS and
-  runs on the CPU (about 760 Mbps upload, UDP loss). Copy
+  runs on the CPU (about 760 Mbit/s upload, UDP loss). Copy
   `custom/files/mx5300/` into the MX4200v1 build, or write `24` as in fix 4, if
   the MX4200v1 is used as a DS-Lite router.
 - **Clock warning at boot on the MX5300 and SXR80.** `gcc_usb0_master_clk` and
@@ -383,24 +408,20 @@ device. The images are in `bin/targets/qualcommax/ipq807x/`.
 
 ## Installing
 
-- From a running OpenWrt: use the `*-squashfs-sysupgrade.bin`
-  (`sysupgrade <file>`, or LuCI). These Linksys devices have two firmware
-  partitions. `sysupgrade` writes the inactive one, and
-  `fw_setenv boot_part <1|2>` followed by `reboot` switches back to the other
-  one.
-- From the Linksys stock firmware: use the `*-squashfs-factory.bin`.
-- SXR80, first installation: use `netgear_sxr80-squashfs-factory.ubi` as
-  described on the OpenWrt device page. The SXR80 has no second firmware
-  partition in OpenWrt, so a failed `sysupgrade` cannot be rolled back by
-  switching partitions.
-- Check the sha256 against `sha256sums` in the release.
+See [Which file to use](../README.md#which-file-to-use) and
+[Before installing](../README.md#before-installing) in the top-level README.
+The ECM init script turns packet steering off.
 
-When coming from a build without NSS, start with default settings
-(`sysupgrade -n`) and keep software and hardware flow offloading and packet
-steering off. The ECM init script turns packet steering off.
+## Version history
 
-These images were tested on one device of each model only. Use them at your own
-risk.
+| Version | Changes |
+|---|---|
+| r1 | First release. **Do not use on a device that uses 802.11s mesh:** after a mesh node receives a certain fragmented broadcast, NSS stops passing broadcast and multicast frames from the mesh to the host, and the node later becomes unreachable (fixed by fix 6). |
+| r2 | Fixes 6 and 7. |
+| r3 | Fix 8. Adds an SXR80 image, built with the MX5300 config. |
+| r4 | Fix 9. The SXR80 gets its own config and files (same image contents as in r3). |
+
+Details are in the release notes of each version.
 
 ## License
 
