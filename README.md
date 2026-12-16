@@ -1,12 +1,12 @@
-# OpenWrt 25.12.6 with NSS for Linksys MX5300, MX4200v1 and Netgear SXR80
+# OpenWrt 25.12.6 with NSS for Linksys MX5300, MX4200v1 and Netgear SXR80, SXS80
 
 **A personal custom build, not an official OpenWrt release.** It is not
 supported by the OpenWrt project or by the authors of the NSS patches it uses
 (qosmio and others). It is made for my own devices and published in case it is
 useful to others.
 
-- **Latest images: r4**
-  ([custom-v25.12.6-nss-r4](https://github.com/nanotech17/openwrt-qualcommax-nss/releases/tag/custom-v25.12.6-nss-r4)).
+- **Latest images: r5**
+  ([custom-v25.12.6-nss-r5](https://github.com/nanotech17/openwrt-qualcommax-nss/releases/tag/custom-v25.12.6-nss-r5)).
   All versions are on the
   [Releases page](https://github.com/nanotech17/openwrt-qualcommax-nss/releases).
   Do not use r1 on a device that uses 802.11s mesh.
@@ -21,11 +21,18 @@ useful to others.
 
 ## Which file to use
 
+For the first installation, follow the OpenWrt page of your device:
+[MX5300](https://openwrt.org/toh/linksys/mx5300),
+[MX4200 v1 and v2](https://openwrt.org/toh/linksys/mx4200_v1_and_v2),
+[SXR80](https://openwrt.org/toh/netgear/sxr80),
+[SXS80](https://openwrt.org/toh/netgear/sxs80).
+
 | Device | From the stock firmware (first installation) | From OpenWrt (`sysupgrade`) |
 |---|---|---|
 | Linksys MX5300 | `...-linksys_mx5300-squashfs-factory.bin` (firmware update page of the Linksys web UI) | `...-linksys_mx5300-squashfs-sysupgrade.bin` |
 | Linksys MX4200 **v1** | `...-linksys_mx4200v1-squashfs-factory.bin` (firmware update page of the Linksys web UI) | `...-linksys_mx4200v1-squashfs-sysupgrade.bin` |
-| Netgear SXR80 | `...-netgear_sxr80-squashfs-factory.ubi`, as described on the OpenWrt device page | `...-netgear_sxr80-squashfs-sysupgrade.bin` |
+| Netgear SXR80 | See the OpenWrt page | `...-netgear_sxr80-squashfs-sysupgrade.bin` |
+| Netgear SXS80 | See the OpenWrt page | `...-netgear_sxs80-squashfs-sysupgrade.bin` |
 
 All file names start with `openwrt-qualcommax-ipq807x-`. Check the sha256
 against `sha256sums` in the release.
@@ -42,27 +49,38 @@ against `sha256sums` in the release.
 - **MX5300 and MX4200v1** have two firmware partitions. `sysupgrade` writes the
   inactive one, and `fw_setenv boot_part <1|2>` followed by `reboot` switches
   back to the other one.
-- **SXR80** has no second firmware partition in OpenWrt, so a failed
+- **SXR80 and SXS80** have no second firmware partition in OpenWrt, so a failed
   `sysupgrade` cannot be rolled back by switching partitions.
 - For recovery (serial console, TFTP) see the OpenWrt device pages:
   [MX5300](https://openwrt.org/toh/linksys/mx5300),
   [MX4200 v1 and v2](https://openwrt.org/toh/linksys/mx4200_v1_and_v2),
-  [SXR80](https://openwrt.org/toh/netgear/sxr80).
+  [SXR80](https://openwrt.org/toh/netgear/sxr80),
+  [SXS80](https://openwrt.org/toh/netgear/sxs80).
 - When coming from a build without NSS, start with default settings
   (`sysupgrade -n`) and keep software and hardware flow offloading and packet
   steering off.
-- Coming from r2 or r3, settings can be kept (`sysupgrade` without `-n`).
+- Coming from r2, r3 or r4, settings can be kept (`sysupgrade` without `-n`).
   Packages installed after flashing are not kept; install them again.
+- **r5 has the same packages on all devices, so some packages of r4 are gone:**
+  `adblock` and `tailscale` (MX5300, SXR80), `dawn` and `umdns` (MX4200v1) and
+  the Spanish LuCI translations. Install them with `apk` if you need them. Their
+  settings in `/etc/config` are kept. `usteer` and `hostapd-utils` are now
+  included on all devices, and `accel_delay_pkts` is now 24 on the MX4200v1 too.
+  See [Configs](custom/README.md#5-configs).
 
-## What r4 has been tested with
+## What r5 has been tested with
 
-Each image was tested on one device of each model only.
+r5 changes the package selection and settings only. The fixes and the kernel
+modules of the Wi-Fi driver are those of r4. On each device the update from r4
+(on the SXS80: from official OpenWrt 25.12.6), both NSS cores,
+`accel_delay_pkts` and the kernel log were checked.
 
-| Device | Tested with r4 | Not tested with r4 |
+| Device | Also tested with r5 | Not tested with r5 |
 |---|---|---|
-| MX4200v1 | Mesh node of a home network (3-node 802.11s mesh, `mesh_fwding 0`) since 2026-11-29, including the broadcast tests of fix 9 | Use as a router (DS-Lite, PPPoE, ...) |
-| SXR80 | Mesh node of the same home network since 2026-11-29 | Throughput tests, use as a router |
-| MX5300 | Two-node test mesh (ch 36, `mesh_fwding 0`) on 2026-11-29 and 11-30 | Use as a router (DS-Lite, PPPoE, ...); last tested with r2 |
+| MX4200v1 (two devices) | Mesh nodes of a home network (3-node 802.11s mesh, `mesh_fwding 0`) since 2026-12-16; one of them also as access point | Throughput tests, use as a router |
+| SXR80 (one device) | Mesh node and access point of the same home network since 2026-12-16 | Throughput tests, use as a router |
+| MX5300 (one device) | All three radios start and are seen by another host | Wi-Fi clients, mesh, throughput tests, use as a router; mesh last tested with r4, router use with r2 |
+| SXS80 (one device) | All three radios start and are seen by another host | Wi-Fi clients, mesh, throughput tests, use as a router, first installation from the stock firmware |
 
 Details and the results of earlier versions:
 [Testing](custom/README.md#testing). Known problems:
