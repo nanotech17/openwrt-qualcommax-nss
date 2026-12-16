@@ -1,13 +1,13 @@
-# OpenWrt 25.12.6 with NSS for Linksys MX5300, MX4200v1 and Netgear SXR80
+# OpenWrt 25.12.6 with NSS for Linksys MX5300, MX4200v1 and Netgear SXR80, SXS80
 
 **This is a personal custom build based on OpenWrt 25.12.6.** It is not an
 official OpenWrt release and is not supported by the OpenWrt project or by the
-authors of the NSS patches it uses. It is made for my own MX5300, MX4200v1 and
-SXR80 and published in case it is useful to others.
+authors of the NSS patches it uses. It is made for my own MX5300, MX4200v1,
+SXR80 and SXS80 and published in case it is useful to others.
 
 This branch builds OpenWrt 25.12.6 with Qualcomm NSS offload (Ethernet, ECM and
-Wi-Fi including 802.11s mesh) for three devices: the Linksys MX5300, the
-Linksys MX4200v1 and the Netgear SXR80.
+Wi-Fi including 802.11s mesh) for four devices: the Linksys MX5300, the
+Linksys MX4200v1, the Netgear SXR80 and the Netgear SXS80.
 
 - Base: OpenWrt tag `v25.12.6` (kernel 6.12.112, mac80211 backports 6.18.55).
 - NSS: the commits of [qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq)
@@ -17,8 +17,8 @@ Linksys MX4200v1 and the Netgear SXR80.
   `NSS-12.5-K6.x`.
 - Feeds: the commits pinned by `v25.12.6`, plus the NSS feeds, all pinned in
   `custom/feeds.conf`.
-- Images: see the [Releases page](https://github.com/nanotech17/openwrt-qualcommax-nss/releases). The latest is r4. Which file to use,
-  what r4 has been tested with and how to report problems are in the
+- Images: see the [Releases page](https://github.com/nanotech17/openwrt-qualcommax-nss/releases). The latest is r5. Which file to use,
+  what r5 has been tested with and how to report problems are in the
   [top-level README](../README.md). The changes of each version are listed in
   [Version history](#version-history).
 
@@ -47,9 +47,9 @@ Linksys MX4200v1 and the Netgear SXR80.
 | commits on this branch | rebase of the NSS patches, ported fixes, fixes of this build (below) |
 | `custom/build.sh` | prepares the tree for one device and builds it |
 | `custom/feeds.conf` | pinned feeds |
-| `custom/configs/<device>.config` | one config per device |
+| `custom/configs/common.config` | one config for all devices |
 | `custom/patches/nss_packages/` | patch for the nss_packages feed |
-| `custom/files/<device>/` | files added to the image |
+| `custom/files/common/` | files added to the image of all devices |
 
 ## Changes from qosmio `25.12-nss`
 
@@ -69,8 +69,8 @@ Fixes and settings share one numbering, which the release notes also use.
 | 1 | fix | ath11k NSS mesh: drop "mpath not found" exception packets | commit on this branch (`package/kernel/mac80211/patches/nss/ath11k/999-990-...`) | all |
 | 2 | fix | Disable tx checksum offload on ath10k mesh interfaces too | commit on this branch (`package/kernel/mac80211/files/disable_mesh_chksum_ath11k.hotplug`) | all (only matters with ath10k radios, i.e. the MX5300's QCA9984) |
 | 3 | fix | qca-nss-clients tunipip6: release the route in the encap exception path | `custom/patches/nss_packages/` (applied to the nss_packages feed) | all |
-| 4 | setting | Set ECM `accel_delay_pkts` to 24 at boot | `custom/files/mx5300/`, `custom/files/sxr80/` | MX5300 and SXR80 |
-| 5 | setting | One device per config, package selection | `custom/configs/<device>.config` | per device |
+| 4 | setting | Set ECM `accel_delay_pkts` to 24 at boot | `custom/files/common/` | all (MX4200v1 since r5) |
+| 5 | setting | One config and package selection for all devices | `custom/configs/common.config` | all (since r5) |
 | 6 | fix | ath11k NSS: revert `999-233` "Disable rx_header tlv for 2K SKB" (mesh broadcast loss) | `package/kernel/mac80211/patches/nss/ath11k/999-904-Revert-233-ath11k-Disable-rx_header-tlv-for-2K-SKB.patch` (since r2) | all |
 | 7 | fix | ath11k NSS: fix the context pointer of the wifili ext and event callbacks | `999-905-...`, `999-995-...` in the same directory (since r2) | all |
 | 8 | fix | mac80211 mesh: send unicast for an unknown station to all peers (first-frame loss to idle stations) | `package/kernel/mac80211/patches/nss/subsys/999-930-...` | all |
@@ -110,7 +110,7 @@ passed a packet up to the stack. Every such packet leaked a dst entry, and
 `ip_dst_cache` (SUnreclaim) grew without bound. The leak was large with
 `accel_delay_pkts=24` on DS-Lite. The fix adds the missing `ip_rt_put()`.
 
-### 4. `accel_delay_pkts=24` (MX5300 and SXR80)
+### 4. `accel_delay_pkts=24`
 
 The `qca-nss-ecm` init script writes `1` to
 `/sys/kernel/debug/ecm/ecm_classifier_default/accel_delay_pkts` every time it
@@ -121,7 +121,8 @@ With `24`, ECM handles the first 24 packets of each connection on the CPU and
 then accelerates the connection, even if traffic flows in one direction only.
 `/etc/init.d/ecm-accel-delay` (START=27, after ECM) writes the value at boot. A
 uci-defaults script enables it on the first boot, so the value is 24 after a
-`sysupgrade` with or without kept settings.
+`sysupgrade` with or without kept settings. Up to r4 the MX4200v1 images kept
+the default `1`.
 
 Notes:
 
@@ -135,20 +136,26 @@ Notes:
 
 ### 5. Configs
 
-Each config selects one device only, without `ALL_KMODS`.
+All devices are built from `common.config`. `custom/build.sh` adds one line that
+selects the device profile, and the profile selects the drivers and the board
+file that the device needs. Other packages and settings are the same on all
+devices. `ALL_KMODS` is not set.
 
-- `mx5300.config`: a router package set (DS-Lite, MAP, PPPoE, WireGuard,
-  `tailscale`, `adblock`, `collectd` with `luci-app-statistics`,
-  `tcpdump-mini`, `conntrack`, ...).
-- `mx4200v1.config`: a mesh node package set (`collectd` with
-  `luci-app-statistics`, `lm-sensors`, `dawn`, `usteer`, `umdns`, `iperf3`).
-  No `adblock`, `tailscale` or `tcpdump`.
-- `sxr80.config`: `mx5300.config` with the SXR80 selected instead of the
-  MX5300 (same package set). The SXR80 images of r3 were built this way, with
-  both devices selected in one config.
+- Router: DS-Lite, MAP, 6rd, PPPoE, WireGuard, `ddns-scripts`, `miniupnpd`.
+- Wi-Fi: `usteer` with `luci-app-usteer`, `hostapd-utils`, `wifischedule`.
+- Monitoring: `collectd` with `luci-app-statistics`, `lm-sensors`,
+  `tcpdump-mini`, `conntrack`, `iperf3`, `htop`.
+- LuCI in English only.
+- Not included: `adblock`, `tailscale`, `dawn`, `umdns` (parts of earlier
+  versions; `umdns` was only there for `dawn`).
 
-All configs set `CONFIG_KERNEL_BUILD_USER="builder"` and
-`CONFIG_KERNEL_BUILD_DOMAIN="buildhost"`, and leave the `nss_packages` and
+The ath11k and NSS memory profile is 512M on all devices, also on those with
+more memory.
+
+Up to r4 each device had its own config.
+
+The config sets `CONFIG_KERNEL_BUILD_USER="builder"` and
+`CONFIG_KERNEL_BUILD_DOMAIN="buildhost"`, and leaves the `nss_packages` and
 `sqm_scripts_nss` feeds out of `distfeeds.conf`.
 
 ### 6. Mesh broadcast loss (revert of `999-233`)
@@ -171,7 +178,7 @@ updates grow with the number of nodes and clients and are sent as a single
 datagram.
 
 Cause: the NSS patch `999-233-ath11k-Disable-rx_header-tlv-for-2K-SKB`, which
-is active with `CONFIG_ATH11K_MEM_PROFILE_512M=y` (all three devices). With NSS it
+is active with `CONFIG_ATH11K_MEM_PROFILE_512M=y` (all devices). With NSS it
 makes the RX buffers smaller (1816 bytes) and stops requesting the
 `rx_pkt_header` TLV. With it reverted, the trigger did not cause the problem.
 The AgustinLorenzo/openwrt builds also revert `999-233`, and the problem was
@@ -294,8 +301,8 @@ At 250 frames per second the broadcast took about 23% of the airtime at the
 
 ## Testing
 
-Each table names the version it was tested with. What r4 has been tested with is
-summarized in the [top-level README](../README.md#what-r4-has-been-tested-with).
+Each table names the version it was tested with. What r5 has been tested with is
+summarized in the [top-level README](../README.md#what-r5-has-been-tested-with).
 The tests of fixes 8 and 9 are in their sections above.
 
 ### r1
@@ -358,7 +365,8 @@ replaced by another router.
 ### SXR80
 
 The SXR80 has run as a mesh node of the home network (with two MX4200v1,
-`mesh_fwding 0`) since r3 (2026-11-10), and with r4 since 2026-11-29. It has
+`mesh_fwding 0`) since r3 (2026-11-10), with r4 since 2026-11-29 and with r5
+since 2026-12-16. It has
 no ath10k radio. The throughput tests above were not repeated on it.
 
 ## Known issues
@@ -371,15 +379,15 @@ no ath10k radio. The throughput tests above were not repeated on it.
   not see the firmware's MU-EDCA updates. The beacons keep the configured
   MU-EDCA values, as in OpenWrt without NSS. This is the same in qosmio
   `25.12-nss`.
-- **DS-Lite on the MX4200v1.** The MX4200v1 image keeps the default
-  `accel_delay_pkts=1`, so the DS-Lite tunnel is not accelerated by NSS and
-  runs on the CPU (about 760 Mbit/s upload, UDP loss). Copy
-  `custom/files/mx5300/` into the MX4200v1 build, or write `24` as in fix 4, if
-  the MX4200v1 is used as a DS-Lite router.
-- **Clock warning at boot on the MX5300 and SXR80.** `gcc_usb0_master_clk` and
+- **DS-Lite on the MX4200v1 up to r4.** These images keep the default
+  `accel_delay_pkts=1`, so the DS-Lite tunnel runs on the CPU (about 760 Mbit/s
+  upload, UDP loss). r5 sets `24` (fix 4). DS-Lite was not tested again on the
+  MX4200v1 with r5.
+- **Clock warning at boot on the MX5300, SXR80 and SXS80.** `gcc_usb0_master_clk` and
   `gcc_usb1_master_clk status stuck at 'on'` with a `WARNING` from
   `clk-branch.c:87` on the MX5300. The previous build of the MX5300 shows the
-  same. The SXR80 shows the same two `WARNING`s. No effect was seen.
+  same. The SXR80 and SXS80 show it too; on the SXS80 it also
+  appears with official OpenWrt 25.12.6. No effect was seen.
 - **Mesh path recovery.** After a mesh path is deleted by hand under load, it
   took about 35 seconds to come back in this test setup (about 58 seconds in
   the r2 test). The previous build behaved the same in the same setup.
@@ -391,7 +399,7 @@ On a host that can build OpenWrt (see the OpenWrt build system documentation):
 ```sh
 git clone -b custom/v25.12.6-nss https://github.com/nanotech17/openwrt-qualcommax-nss.git openwrt
 cd openwrt
-custom/build.sh mx5300 -j$(nproc)      # or: mx4200v1, sxr80
+custom/build.sh mx5300 -j$(nproc)      # or: mx4200v1, sxr80, sxs80
 ```
 
 `custom/build.sh` does the following:
@@ -399,9 +407,11 @@ custom/build.sh mx5300 -j$(nproc)      # or: mx4200v1, sxr80
 1. Writes `feeds.conf` from `custom/feeds.conf`.
 2. Updates and installs the feeds.
 3. Copies the nss-packages patch into the feed.
-4. Puts `custom/files/<device>` in place as `files/`.
-5. Copies the device config to `.config`.
-6. Runs `make defconfig`, `make download` and `make`.
+4. Puts `custom/files/common` in place as `files/`.
+5. Writes `.config` from `custom/configs/common.config` and the profile of the
+   device.
+6. Runs `make defconfig` and stops if it drops or changes a line of that config.
+7. Runs `make download` and `make`.
 
 When switching devices in the same tree, just run it again with the other
 device. The images are in `bin/targets/qualcommax/ipq807x/`.
@@ -420,6 +430,7 @@ The ECM init script turns packet steering off.
 | r2 | Fixes 6 and 7. |
 | r3 | Fix 8. Adds an SXR80 image, built with the MX5300 config. |
 | r4 | Fix 9. The SXR80 gets its own config and files (same image contents as in r3). |
+| r5 | One config for all devices: same packages, `accel_delay_pkts=24` also on the MX4200v1. `usteer` and `hostapd-utils` on all devices; `adblock`, `tailscale`, `dawn`, `umdns` and the Spanish LuCI translations removed. Adds SXS80 images. No change to the fixes. |
 
 Details are in the release notes of each version.
 
