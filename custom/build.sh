@@ -1,17 +1,23 @@
 #!/bin/sh
 # Build one device image from this branch.
-# Usage: custom/build.sh <mx5300|mx4200v1|sxr80> [make options, e.g. -j8]
+# Usage: custom/build.sh <mx5300|mx4200v1|sxr80|sxs80> [make options, e.g. -j8]
 #
 # 1. feeds.conf pinned to the feed commits of the base release
 # 2. feeds update/install, then the nss-packages patch from custom/patches
-# 3. per-device files overlay (custom/files/<device>) and config (custom/configs/<device>.config)
+# 3. files overlay (custom/files/common) and config (custom/configs/common.config
+#    plus the device profile, which selects the drivers and board file of the device)
 # 4. make download && make
 set -e
-DEV=${1:?usage: custom/build.sh <mx5300|mx4200v1|sxr80> [make options]}
+USAGE="usage: custom/build.sh <mx5300|mx4200v1|sxr80|sxs80> [make options]"
+DEV=${1:?$USAGE}
 shift
+case "$DEV" in
+mx5300|mx4200v1) PROFILE=linksys_$DEV ;;
+sxr80|sxs80) PROFILE=netgear_$DEV ;;
+*) echo "unknown device: $DEV" >&2; echo "$USAGE" >&2; exit 1 ;;
+esac
 TOP=$(cd "$(dirname "$0")/.." && pwd)
 C=$TOP/custom
-[ -f "$C/configs/$DEV.config" ] || { echo "unknown device: $DEV" >&2; exit 1; }
 cd "$TOP"
 
 cp "$C/feeds.conf" feeds.conf
@@ -23,12 +29,19 @@ cp "$C"/patches/nss_packages/qca-nss-clients/patches-11.4/*.patch \
 	feeds/nss_packages/qca-nss-clients/patches-11.4/
 
 rm -rf files
-[ ! -d "$C/files/$DEV" ] || cp -a "$C/files/$DEV" files
+cp -a "$C/files/common" files
 
-cp "$C/configs/$DEV.config" .config
+{
+	cat "$C/configs/common.config"
+	echo "CONFIG_TARGET_qualcommax_ipq807x_DEVICE_$PROFILE=y"
+} > .config.seed
+cp .config.seed .config
 make defconfig
-cmp -s .config "$C/configs/$DEV.config" || echo "WARNING: make defconfig changed .config" >&2
+# Every line of the seed must survive defconfig.
+LOST=$(grep -vxFf .config .config.seed || true)
+rm -f .config.seed
+[ -z "$LOST" ] || { echo "ERROR: make defconfig changed these settings:" >&2; echo "$LOST" >&2; exit 1; }
 
 make download "$@"
 make "$@"
-ls -l bin/targets/qualcommax/ipq807x/*"$DEV"*
+ls -l bin/targets/qualcommax/ipq807x/*"$PROFILE"*
