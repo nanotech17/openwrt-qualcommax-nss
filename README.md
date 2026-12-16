@@ -2,8 +2,10 @@
 
 **A personal custom build, not an official OpenWrt release.** It is not
 supported by the OpenWrt project or by the authors of the NSS patches it uses
-(qosmio and others). It is made for my own devices and published in case it is
-useful to others.
+(qosmio and others). It contains bug fixes and setting changes that improve the
+performance and stability of mesh access points and Internet routers with NSS
+offload enabled, plus a small number of packages that I need in my environment.
+It is made for my own devices and published in case it is useful to others.
 
 - **Latest images: r5**
   ([custom-v25.12.6-nss-r5](https://github.com/nanotech17/openwrt-qualcommax-nss/releases/tag/custom-v25.12.6-nss-r5)).

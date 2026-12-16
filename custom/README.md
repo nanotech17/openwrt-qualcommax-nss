@@ -2,8 +2,11 @@
 
 **This is a personal custom build based on OpenWrt 25.12.6.** It is not an
 official OpenWrt release and is not supported by the OpenWrt project or by the
-authors of the NSS patches it uses. It is made for my own MX5300, MX4200v1,
-SXR80 and SXS80 and published in case it is useful to others.
+authors of the NSS patches it uses. It contains bug fixes and setting changes
+that improve the performance and stability of mesh access points and Internet
+routers with NSS offload enabled, plus a small number of packages that I need in
+my environment. It is made for my own MX5300, MX4200v1, SXR80 and SXS80 and
+published in case it is useful to others.
 
 This branch builds OpenWrt 25.12.6 with Qualcomm NSS offload (Ethernet, ECM and
 Wi-Fi including 802.11s mesh) for four devices: the Linksys MX5300, the
