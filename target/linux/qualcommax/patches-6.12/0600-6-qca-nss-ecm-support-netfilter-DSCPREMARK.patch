@@ -46,10 +46,10 @@
 +#endif
  };
  
- static __always_inline unsigned int total_extension_size(void)
-@@ -84,6 +88,9 @@ static __always_inline unsigned int tota
+ #define NF_CT_EXT_TYPE_SIZE(type) \
+@@ -87,6 +91,9 @@ static __always_inline unsigned int tota
  #if IS_ENABLED(CONFIG_NET_ACT_CT)
- 		+ sizeof(struct nf_conn_act_ct_ext)
+ 		+ NF_CT_EXT_TYPE_SIZE(struct nf_conn_act_ct_ext)
  #endif
 +#ifdef CONFIG_NF_CONNTRACK_DSCPREMARK_EXT
 +	    + sizeof(struct nf_ct_dscpremark_ext)
@@ -79,7 +79,7 @@
  #include <net/netfilter/nf_conntrack_labels.h>
  #include <net/netfilter/nf_conntrack_synproxy.h>
  #include <net/netfilter/nf_nat.h>
-@@ -1757,6 +1760,9 @@ init_conntrack(struct net *net, struct n
+@@ -1782,6 +1785,9 @@ init_conntrack(struct net *net, struct n
  	nf_ct_acct_ext_add(ct, GFP_ATOMIC);
  	nf_ct_tstamp_ext_add(ct, GFP_ATOMIC);
  	nf_ct_labels_ext_add(ct);
