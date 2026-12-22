@@ -1,0 +1,34 @@
+gre: use netns_immutable on kernels 6.12.114 and later
+
+Linux 6.12.114 (backport of "net: rename netns_local to netns_immutable")
+renamed net_device::netns_local. Build failed on OpenWrt 25.12.7 (6.12.122)
+with "'struct net_device' has no member named 'netns_local'".
+
+--- a/gre/nss_connmgr_gre.c
++++ b/gre/nss_connmgr_gre.c
+@@ -196,8 +196,12 @@
+ 		dev->features |= NETIF_F_NETNS_LOCAL | NETIF_F_SG | NETIF_F_FRAGLIST | NETIF_F_HIGHDMA;
+ #else
+ 		dev->features |= NETIF_F_SG | NETIF_F_FRAGLIST | NETIF_F_HIGHDMA;
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 114)
++		dev->netns_immutable = true;
++#else
+ 		dev->netns_local = true;
+ #endif
++#endif
+ 		dev->hw_features |= NETIF_F_SG | NETIF_F_FRAGLIST | NETIF_F_HIGHDMA;
+ 		return 0;
+ 	}
+@@ -214,8 +218,12 @@
+ #if LINUX_VERSION_CODE <= KERNEL_VERSION(6, 10, 0)
+ 	dev->features |= NETIF_F_NETNS_LOCAL;
+ #else
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 114)
++	dev->netns_immutable = true;
++#else
+ 	dev->netns_local = true;
+ #endif
++#endif
+ 	return 0;
+ }
+ 
