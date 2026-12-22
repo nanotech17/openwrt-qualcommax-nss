@@ -41,6 +41,6 @@ exceptions (rate limited, NSS debug mask) to see where they come from.
 -	struct ath11k_base *ab = (struct ath11k_base *)netdev_priv(netdev);
 +	/* nss_register_wifili_if() was given ab itself as the net_device */
 +	struct ath11k_base *ab = (struct ath11k_base *)netdev;
-
+ 
  	// Call the original function with the retrieved ath11k_base
  	ath11k_nss_wifili_ext_callback_fn(ab, skb, napi);

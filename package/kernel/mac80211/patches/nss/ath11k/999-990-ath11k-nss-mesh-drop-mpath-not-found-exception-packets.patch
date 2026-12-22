@@ -23,7 +23,7 @@ ieee80211_mesh_path_offld_change_notify().
 ---
 --- a/drivers/net/wireless/ath/ath11k/nss.c
 +++ b/drivers/net/wireless/ath/ath11k/nss.c
-@@ -2055,9 +2055,17 @@
+@@ -2067,9 +2067,17 @@ ath11k_nss_mesh_obj_ext_data_callback(st
  		case NSS_WIFI_MESH_ENCAP_EXT_DATA_PKT_TYPE_MPATH_NOT_FOUND_EXC:
  			ath11k_dbg_dump(ab, ATH11K_DBG_DP_RX, "", "msdu from nss ext_data for mpath not found : ",
  					skb->data, skb->len);

@@ -1,6 +1,6 @@
 --- a/drivers/net/wireless/ath/ath11k/core.c
 +++ b/drivers/net/wireless/ath/ath11k/core.c
-@@ -2933,13 +2933,13 @@ err_sc_free:
+@@ -2928,13 +2928,13 @@ err_sc_free:
  }
  EXPORT_SYMBOL(ath11k_core_alloc);
  
@@ -18,7 +18,7 @@
  }
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -1822,7 +1822,7 @@ struct htt_ppdu_stats_info *ath11k_dp_ht
+@@ -1801,7 +1801,7 @@ struct htt_ppdu_stats_info *ath11k_dp_ht
  	return ppdu_info;
  }
  
@@ -27,7 +27,7 @@
  				  struct htt_ppdu_user_stats* usr_stats)
  {
  	peer->ppdu_stats_delayba.reserved0 = usr_stats->rate.reserved0;
-@@ -1837,7 +1837,7 @@ void ath11k_copy_to_delay_stats(struct a
+@@ -1816,7 +1816,7 @@ void ath11k_copy_to_delay_stats(struct a
  	peer->delayba_flag = true;
  }
  
@@ -36,7 +36,7 @@
  			struct htt_ppdu_user_stats* usr_stats)
  {
  	usr_stats->rate.reserved0 = peer->ppdu_stats_delayba.reserved0;
-@@ -6346,7 +6346,7 @@ static void ath11k_dp_rx_mon_dest_proces
+@@ -6176,7 +6176,7 @@ static void ath11k_dp_rx_mon_dest_proces
  	}
  }
  
@@ -76,7 +76,7 @@
  {
  	struct ath11k_vif *arvif;
  	struct ath11k *ar;
-@@ -531,7 +531,7 @@ static inline void ath11k_nss_wifili_ext
+@@ -543,7 +543,7 @@ static inline void ath11k_nss_wifili_ext
  	ath11k_nss_wifili_ext_callback_fn(ab, skb, napi);
  }
  
@@ -85,7 +85,7 @@
  {
  	struct ath11k_vif *arvif = (struct ath11k_vif *)app_data;
  
-@@ -1075,7 +1075,7 @@ ath11k_nss_ext_vdev_data_receive(struct
+@@ -1087,7 +1087,7 @@ ath11k_nss_ext_vdev_data_receive(struct
  #ifdef CPTCFG_ATH11K_NSS_MESH_SUPPORT
  /*------Mesh offload------*/
  
@@ -94,7 +94,7 @@
  					  struct nss_cmn_msg *cmn_msg)
  {
  	struct nss_wifi_mesh_msg *msg = (struct nss_wifi_mesh_msg *)cmn_msg;
-@@ -1936,7 +1936,7 @@ int ath11k_nss_dump_mpp_request(struct a
+@@ -1948,7 +1948,7 @@ int ath11k_nss_dump_mpp_request(struct a
  	return 0;
  }
  
@@ -103,7 +103,7 @@
  {
  	nss_wifi_mesh_msg_callback_t msg_cb;
  	struct arvif_nss *nss = from_timer(nss, timer,mpp_expiry_timer);
-@@ -2607,7 +2607,7 @@ static void ath11k_nss_mesh_vdev_free(st
+@@ -2619,7 +2619,7 @@ static void ath11k_nss_mesh_vdev_free(st
  }
  #endif
  
@@ -112,7 +112,7 @@
  {
  	struct ath11k_base *ab = arvif->ar->ab;
  	nss_tx_status_t status;
-@@ -2639,7 +2639,7 @@ void ath11k_nss_vdev_free(struct ath11k_
+@@ -2651,7 +2651,7 @@ void ath11k_nss_vdev_free(struct ath11k_
  }
  
  #ifdef CPTCFG_ATH11K_NSS_MESH_SUPPORT
@@ -121,7 +121,7 @@
  {
  	struct arvif_nss *nss;
  
-@@ -4627,7 +4627,7 @@ void ath11k_nss_peer_stats_enable(struct
+@@ -4639,7 +4639,7 @@ void ath11k_nss_peer_stats_enable(struct
  			     ATH11K_NSS_STATS_ENABLE);
  }
  
@@ -130,7 +130,7 @@
  {
  	struct ath11k *ar = ab->pdevs[radio_id].ar;
  	struct nss_wifili_pdev_init_msg *pdevmsg;
-@@ -4762,7 +4762,7 @@ dealloc:
+@@ -4774,7 +4774,7 @@ dealloc:
  /* TODO : Check if start, reset and stop messages can be done using single function as
   * body is similar, having it now for clarity */
  
@@ -139,7 +139,7 @@
  {
  	struct nss_wifili_msg *wlmsg = NULL;
  	nss_wifili_msg_callback_t msg_cb;
-@@ -4927,7 +4927,7 @@ free:
+@@ -4939,7 +4939,7 @@ free:
  	return ret;
  }
  

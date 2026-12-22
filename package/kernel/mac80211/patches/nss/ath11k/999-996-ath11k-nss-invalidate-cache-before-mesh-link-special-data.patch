@@ -21,7 +21,7 @@ was logged during 1 h of 250 pps broadcast (66-168/h before the fix).
 
 --- a/drivers/net/wireless/ath/ath11k/nss.c
 +++ b/drivers/net/wireless/ath/ath11k/nss.c
-@@ -2194,6 +2194,16 @@
+@@ -2194,6 +2194,16 @@ ath11k_nss_mesh_link_vdev_special_data_r
  
  	ab = arvif->ar->ab;
  
