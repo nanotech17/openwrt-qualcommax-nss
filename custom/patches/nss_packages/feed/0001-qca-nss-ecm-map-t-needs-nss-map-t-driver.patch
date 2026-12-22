@@ -1,0 +1,21 @@
+qca-nss-ecm: do not enable MAP-T just because kmod-nat46 is selected
+
+ECM_INTERFACE_MAP_T_ENABLE uses APIs that only the QCA nat46 patches
+export. This build uses upstream nat46 without them, so enabling kmod-nat46
+(for example for MAP-E with the map package) would break the ECM build.
+Tie the option to the NSS MAP-T driver instead.
+
+--- a/qca-nss-ecm/Makefile
++++ b/qca-nss-ecm/Makefile
+@@ -119,7 +119,10 @@
+ ECM_MAKE_OPTS+=ECM_MULTICAST_ENABLE=y
+ endif
+ 
+-ifneq ($(CONFIG_PACKAGE_kmod-nat46),)
++# MAP-T in ECM needs the NSS MAP-T driver and the QCA nat46 patches, which
++# this build does not carry. kmod-nat46 alone (for MAP-E/MAP-T without
++# acceleration) must not turn it on.
++ifneq ($(CONFIG_PACKAGE_kmod-qca-nss-drv-map-t),)
+ ECM_MAKE_OPTS+=ECM_INTERFACE_MAP_T_ENABLE=y
+ endif
+ 

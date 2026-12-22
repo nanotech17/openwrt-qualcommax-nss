@@ -28,6 +28,16 @@ cp "$C/feeds.conf" feeds.conf
 cp "$C"/patches/nss_packages/qca-nss-clients/patches-11.4/*.patch \
 	feeds/nss_packages/qca-nss-clients/patches-11.4/
 
+# Patches to the feed's own files (package Makefiles). Skip the ones that are
+# already applied, so that build.sh can run again on the same checkout.
+for p in "$C"/patches/nss_packages/feed/*.patch; do
+	[ -e "$p" ] || continue
+	if patch -d feeds/nss_packages -p1 -R -s -f --dry-run < "$p" >/dev/null 2>&1; then
+		continue
+	fi
+	patch -d feeds/nss_packages -p1 -s -f < "$p"
+done
+
 rm -rf files
 cp -a "$C/files/common" files
 
