@@ -1,6 +1,6 @@
-# OpenWrt 25.12.6 with NSS for Linksys MX5300, MX4200v1 and Netgear SXR80, SXS80
+# OpenWrt 25.12.7 with NSS for Linksys MX5300, MX4200v1 and Netgear SXR80, SXS80
 
-**This is a personal custom build based on OpenWrt 25.12.6.** It is not an
+**This is a personal custom build based on OpenWrt 25.12.7.** It is not an
 official OpenWrt release and is not supported by the OpenWrt project or by the
 authors of the NSS patches it uses. It contains bug fixes and setting changes
 that improve the performance and stability of mesh access points and Internet
@@ -8,20 +8,22 @@ routers with NSS offload enabled, plus a small number of packages that I need in
 my environment. It is made for my own MX5300, MX4200v1, SXR80 and SXS80 and
 published in case it is useful to others.
 
-This branch builds OpenWrt 25.12.6 with Qualcomm NSS offload (Ethernet, ECM and
+This branch builds OpenWrt 25.12.7 with Qualcomm NSS offload (Ethernet, ECM and
 Wi-Fi including 802.11s mesh) for four devices: the Linksys MX5300, the
 Linksys MX4200v1, the Netgear SXR80 and the Netgear SXS80.
 
-- Base: OpenWrt tag `v25.12.6` (kernel 6.12.112, mac80211 backports 6.18.55).
+- Base: OpenWrt tag `v25.12.7` (kernel 6.12.122, mac80211 backports 6.18.67).
 - NSS: the commits of [qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq)
-  `25.12-nss` (`d6848fa2ea`), rebased onto `v25.12.6`. That branch was based on
-  an earlier 25.12 snapshot (kernel 6.12.91, backports 6.18.26).
+  `25.12-nss` (`d6848fa2ea`), rebased onto `v25.12.7`. That branch was based on
+  an earlier 25.12 snapshot (kernel 6.12.91, backports 6.18.26). Up to r5 this
+  build was based on `v25.12.6` (kernel 6.12.112, backports 6.18.55), on the
+  branch `custom/v25.12.6-nss`.
 - NSS firmware 11.4 (needed for NSS mesh), from qosmio/nss-packages
   `NSS-12.5-K6.x`.
-- Feeds: the commits pinned by `v25.12.6`, plus the NSS feeds, all pinned in
+- Feeds: the commits pinned by `v25.12.7`, plus the NSS feeds, all pinned in
   `custom/feeds.conf`.
-- Images: see the [Releases page](https://github.com/nanotech17/openwrt-qualcommax-nss/releases). The latest is r5. Which file to use,
-  what r5 has been tested with and how to report problems are in the
+- Images: see the [Releases page](https://github.com/nanotech17/openwrt-qualcommax-nss/releases). The latest is r6. Which file to use,
+  what r6 has been tested with and how to report problems are in the
   [top-level README](../README.md). The changes of each version are listed in
   [Version history](#version-history).
 
@@ -32,7 +34,8 @@ Linksys MX4200v1, the Netgear SXR80 and the Netgear SXS80.
 - **ECM** (Enhanced Connection Manager, `qca-nss-ecm`): the kernel module that
   decides which connections NSS accelerates.
 - **DS-Lite, MAP-E**: ways to carry IPv4 over an IPv6-only access network, used
-  by many ISPs in Japan. DS-Lite uses the `tunipip6` tunnel of NSS.
+  by many ISPs in Japan. DS-Lite uses the `tunipip6` tunnel of NSS. MAP-E is not
+  in the images since r6 (see [Configs](#5-configs)).
 - **`mesh_fwding 0`** (`dot11MeshForwarding` off): 802.11s mesh nodes do not
   forward frames for each other, so every node must be in range of every other
   node and be its direct peer. The home network where this build runs uses
@@ -51,7 +54,7 @@ Linksys MX4200v1, the Netgear SXR80 and the Netgear SXS80.
 | `custom/build.sh` | prepares the tree for one device and builds it |
 | `custom/feeds.conf` | pinned feeds |
 | `custom/configs/common.config` | one config for all devices |
-| `custom/patches/nss_packages/` | patch for the nss_packages feed |
+| `custom/patches/nss_packages/` | patches for the nss_packages feed (`feed/` is applied to the whole feed, the others to one package) |
 | `custom/files/common/` | files added to the image of all devices |
 
 ## Changes from qosmio `25.12-nss`
@@ -60,6 +63,9 @@ Linksys MX4200v1, the Netgear SXR80 and the Netgear SXS80.
 |---|---|
 | `qualcommax: NSS: rebase patches for 6.12.112` | Three patches taken from AgustinLorenzo/openwrt `0c375ad6fc` (6.12.95 rebase); the bonding LAG patch adapted to 6.12.112 |
 | `ath11k_nss: rebase patches for backports 6.18.55` | Five patches adapted by hand (see the commit message), the rest refreshed |
+| `qualcommax: NSS: rebase patches for 6.12.122` (r6) | `0600-1` (ECM core): `__gre_xmit()` got a `flags` argument upstream; the patch sets `skb_iif` before the new call. The other kernel patches refreshed |
+| `mac80211, ath11k_nss: rebase patches for backports 6.18.67` (r6) | Adapted by hand to upstream changes: `199-001`, `236-001`, `245`, `335-0005`, `657` (802.3 tx path in `tx.c`, which upstream split into an inner and an outer function), `300` (NSS mesh offload; upstream now checks `mpath_expired()` under the lock in `mpath_lookup()`), `336`, `829`, ath11k `199-003`, `314`, `373`, and `999-800` (a hunk that applied with fuzz in the wrong function). `342` removed: upstream and the adapted `199-001` and `245` already contain its checks. The rest refreshed. Details in the commit message |
+| `custom: qca-nss-clients: GRE: use netns_immutable on 6.12.114 and later` (r6) | `net_device::netns_local` was renamed upstream (`custom/patches/nss_packages/qca-nss-clients/`) |
 | `ath11k_nss: fix AP_VLAN ext_vdev cleanup and open error path`, `ath11k_nss: drop memcpy workaround for mcast_rate` | Ported from qosmio/openwrt-ipq `main-nss` (not in `25.12-nss`) |
 | `qualcommax: switch to wpad-openssl, libustream-openssl and apk-openssl` | Ported from AgustinLorenzo/openwrt `a9fd5032a7` |
 
@@ -78,6 +84,7 @@ Fixes and settings share one numbering, which the release notes also use.
 | 7 | fix | ath11k NSS: fix the context pointer of the wifili ext and event callbacks | `999-905-...`, `999-995-...` in the same directory (since r2) | all |
 | 8 | fix | mac80211 mesh: send unicast for an unknown station to all peers (first-frame loss to idle stations) | `package/kernel/mac80211/patches/nss/subsys/999-930-...` | all |
 | 9 | fix | ath11k NSS mesh: invalidate the cache before reading mesh link special data ("unknown packet type received in mesh link vdev") | `package/kernel/mac80211/patches/nss/ath11k/999-996-...` (since r4) | all |
+| 10 | setting | No MAP-E/MAP-T in the images; nat46 is OpenWrt's without the QCA patches | `custom/configs/common.config`, `package/kernel/nat46/patches/`, `custom/patches/nss_packages/feed/` (since r6) | all |
 
 ### 1. ath11k NSS mesh "mpath not found" exceptions
 
@@ -144,7 +151,8 @@ selects the device profile, and the profile selects the drivers and the board
 file that the device needs. Other packages and settings are the same on all
 devices. `ALL_KMODS` is not set.
 
-- Router: DS-Lite, MAP, 6rd, PPPoE, WireGuard, `ddns-scripts`, `miniupnpd`.
+- Router: DS-Lite, 6rd, PPPoE, WireGuard, `ddns-scripts`, `miniupnpd`.
+  MAP-E and MAP-T (`map`, `kmod-nat46`) are not included since r6 (fix 10).
 - Wi-Fi: `usteer` with `luci-app-usteer`, `hostapd-utils`, `wifischedule`.
 - Monitoring: `collectd` with `luci-app-statistics`, `lm-sensors`,
   `tcpdump-mini`, `conntrack`, `iperf3`, `htop`.
@@ -156,6 +164,18 @@ The ath11k and NSS memory profile is 512M on all devices, also on those with
 more memory.
 
 Up to r4 each device had its own config.
+
+**MAP-E, MAP-T (fix 10).** Up to r5 the images had `kmod-nat46` with the QCA
+patches that qosmio carries (`101` to `122`) and `map`. OpenWrt 25.12.7 updated
+nat46 to a much newer version (2026-12-14, with security fixes), and 7 of these
+19 patches no longer apply. r6 removes the QCA patches and keeps OpenWrt's
+nat46. `kmod-nat46` and `map` are off by default. To use MAP-E, set
+`CONFIG_PACKAGE_kmod-nat46=y` and `CONFIG_PACKAGE_map=y` in
+`custom/configs/common.config` before building; both build, and so does ECM.
+NSS does not accelerate MAP-T in this build: ECM enables its MAP-T support only
+when `kmod-qca-nss-drv-map-t` is selected, which needs the QCA nat46 patches
+(`custom/patches/nss_packages/feed/0001-...`). MAP-E and MAP-T were not tested
+on a real line, neither in r5 nor in r6.
 
 The config sets `CONFIG_KERNEL_BUILD_USER="builder"` and
 `CONFIG_KERNEL_BUILD_DOMAIN="buildhost"`, and leaves the `nss_packages` and
@@ -304,8 +324,8 @@ At 250 frames per second the broadcast took about 23% of the airtime at the
 
 ## Testing
 
-Each table names the version it was tested with. What r5 has been tested with is
-summarized in the [top-level README](../README.md#what-r5-has-been-tested-with).
+Each table names the version it was tested with. What r6 has been tested with is
+summarized in the [top-level README](../README.md#what-r6-has-been-tested-with).
 The tests of fixes 8 and 9 are in their sections above.
 
 ### r1
@@ -368,9 +388,44 @@ replaced by another router.
 ### SXR80
 
 The SXR80 has run as a mesh node of the home network (with two MX4200v1,
-`mesh_fwding 0`) since r3 (2026-11-10), with r4 since 2026-11-29 and with r5
-since 2026-12-16. It has
-no ath10k radio. The throughput tests above were not repeated on it.
+`mesh_fwding 0`) since r3 (2026-11-10), with r4 since 2026-11-29, with r5
+since 2026-12-16 and with r6 since 2026-12-22. It has no ath10k radio. The
+r6 mesh throughput is below; the other throughput tests above were not repeated
+on it.
+
+### r6
+
+Home network: one SXR80 (wired to the gateway) and two MX4200v1, 802.11s mesh on
+5 GHz ch 100, HE80, SAE, `mesh_fwding 0`. The three nodes were updated from r5
+one by one on 2026-12-22 and checked after each update (mesh peers, ping and
+iperf3 through the mesh, 30 minutes of logs). An SXS80 with r6 joined the same
+mesh for 30 minutes as a fourth node.
+
+iperf3 between the mesh nodes themselves (TCP, 4 streams, 10 s). The nodes are
+the iperf3 endpoints here, so the sending node does the TCP work on its CPU:
+
+| Path | Signal | Throughput |
+|---|---|---|
+| MX4200v1 A to SXR80 / back | -52 dBm | 1.35 / 1.05 Gbit/s |
+| MX4200v1 A to MX4200v1 B / back | -73 dBm | 588 / 578 Mbit/s |
+| SXR80 to MX4200v1 B / back | -71 dBm | 710 / 601 Mbit/s |
+
+CPU use, per core, during these tests: on the sending node one core was busy
+with softirq (28-45% at about 600 Mbit/s, 84-89% at 1.3 Gbit/s); on the
+receiving node, where NSS decapsulates the mesh frames, the busiest core was at
+19-51%. With a host behind a node as the sender (wired LAN to mesh, forwarded
+by ECM and NSS, 591 Mbit/s from a host behind MX4200v1 A to MX4200v1 B), the
+busiest core of the forwarding node was at 2%.
+
+MX5300, access point on the 2.4 GHz ath11k radio (ch 11, HE20, WPA2), one
+Linux client (MediaTek MT7925), wired LAN host on the other side:
+
+| Test | Result |
+|---|---|
+| Association, 4 times | all succeeded |
+| TCP both directions, UDP LAN to Wi-Fi, 20 Mbit/s for 20 s each | 20 Mbit/s each, UDP 0 of 34,530 lost; ECM accelerated the TCP and UDP connections |
+| Ping across 3 group rekeys (every 60 s) | no loss |
+| Ping LAN to Wi-Fi while the client is in power save | 21 of 30 answered (30 of 30 with power save off). r5 showed the same (20 of 30), so this is not new in r6; the cause was not found |
 
 ## Known issues
 
@@ -385,7 +440,13 @@ no ath10k radio. The throughput tests above were not repeated on it.
 - **DS-Lite on the MX4200v1 up to r4.** These images keep the default
   `accel_delay_pkts=1`, so the DS-Lite tunnel runs on the CPU (about 760 Mbit/s
   upload, UDP loss). r5 sets `24` (fix 4). DS-Lite was not tested again on the
-  MX4200v1 with r5.
+  MX4200v1 with r5 or r6.
+- **ath10k is not offloaded (MX5300).** Traffic of the QCA9984 radio of the
+  MX5300 is handled by the CPU: the ath10k driver has no NSS support, and the
+  mac80211 NSS redirect that could put it on NSS is not enabled in this build.
+  With an access point on that radio, ECM accelerated no connection and the
+  softirq time was up to 10 times that of the same test on the ath11k radio
+  (r5, 2026-12-22).
 - **Clock warning at boot on the MX5300, SXR80 and SXS80.** `gcc_usb0_master_clk` and
   `gcc_usb1_master_clk status stuck at 'on'` with a `WARNING` from
   `clk-branch.c:87` on the MX5300. The previous build of the MX5300 shows the
@@ -400,7 +461,7 @@ no ath10k radio. The throughput tests above were not repeated on it.
 On a host that can build OpenWrt (see the OpenWrt build system documentation):
 
 ```sh
-git clone -b custom/v25.12.6-nss https://github.com/nanotech17/openwrt-qualcommax-nss.git openwrt
+git clone -b custom/v25.12.7-nss https://github.com/nanotech17/openwrt-qualcommax-nss.git openwrt
 cd openwrt
 custom/build.sh mx5300 -j$(nproc)      # or: mx4200v1, sxr80, sxs80
 ```
@@ -434,6 +495,7 @@ The ECM init script turns packet steering off.
 | r3 | Fix 8. Adds an SXR80 image, built with the MX5300 config. |
 | r4 | Fix 9. The SXR80 gets its own config and files (same image contents as in r3). |
 | r5 | One config for all devices: same packages, `accel_delay_pkts=24` also on the MX4200v1. `usteer` and `hostapd-utils` on all devices; `adblock`, `tailscale`, `dawn`, `umdns` and the Spanish LuCI translations removed. Adds SXS80 images. No change to the fixes. |
+| r6 | Rebased onto OpenWrt 25.12.7 (kernel 6.12.122, backports 6.18.67); NSS patches adapted. Fix 10: MAP-E/MAP-T (`kmod-nat46`, `map`) removed from the images. No change to fixes 1-9. |
 
 Details are in the release notes of each version.
 
